@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MANAGER
+  EMPLOYEE
+}
+
+enum PayoutCycle {
+  DAILY
+  MONTHLY
+}
+
+enum AttendanceStatus {
+  OPEN
+  COMPLETED
+  ADJUSTED
+}
+
+enum CommissionStatus {
+  APPROVED
+  CANCELLED
+}
+
+enum PayoutStatus {
+  DRAFT
+  PAID
+}
+
+model User {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  passwordHash String    @map("password_hash")
+  role         Role      @default(EMPLOYEE)
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  employee           Employee?
+  createdCommissions Commission[] @relation("CommissionCreator")
+  paidPayouts        Payout[]     @relation("PayoutPayer")
+
+  @@map("users")
+}
+
+model Employee {
+  id                 String      @id @default(cuid())
+  userId             String      @unique @map("user_id")
+  fullName           String      @map("full_name")
+  phone              String?
+  hourlyRate         Int         @default(50000) @map("hourly_rate")
+  defaultPayoutCycle PayoutCycle @default(MONTHLY) @map("default_payout_cycle")
+  bankCode           String?     @map("bank_code")
+  bankAccountNumber  String?     @map("bank_account_number")
+  bankAccountName    String?     @map("bank_account_name")
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attendanceSessions AttendanceSession[]
+  commissions        Commission[]
+  payouts            Payout[]
+
+  @@index([fullName])
+  @@map("employees")
+}
+
+model AttendanceSession {
+  id                 String           @id @default(cuid())
+  employeeId         String           @map("employee_id")
+  workDate           String           @map("work_date") // YYYY-MM-DD (Asia/Ho_Chi_Minh)
+  checkInAt          DateTime         @map("check_in_at") @db.Timestamptz(3)
+  checkOutAt         DateTime?        @map("check_out_at") @db.Timestamptz(3)
+  durationMinutes    Int              @default(0) @map("duration_minutes")
+  hourlyRateSnapshot Int              @map("hourly_rate_snapshot")
+  earnedAmount       Int              @default(0) @map("earned_amount")
+  status             AttendanceStatus @default(OPEN)
+  checkInPhoto       String?          @map("check_in_photo")
+  checkOutPhoto      String?          @map("check_out_photo")
+  note               String?
+  payoutId           String?          @map("payout_id")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  payout   Payout?  @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, workDate])
+  @@index([employeeId, status])
+  @@index([employeeId, payoutId])
+  @@index([payoutId])
+  @@map("attendance_sessions")
+}
+
+model Commission {
+  id          String           @id @default(cuid())
+  employeeId  String           @map("employee_id")
+  earnedDate  String           @map("earned_date") // YYYY-MM-DD (Asia/Ho_Chi_Minh)
+  amount      Int
+  description String
+  status      CommissionStatus @default(APPROVED)
+  payoutId    String?          @map("payout_id")
+  createdById String           @map("created_by_id")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  payout    Payout?  @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+  createdBy User     @relation("CommissionCreator", fields: [createdById], references: [id])
+
+  @@index([employeeId, earnedDate])
+  @@index([employeeId, payoutId])
+  @@index([payoutId])
+  @@index([createdById])
+  @@map("commissions")
+}
+
+model Payout {
+  id              String       @id @default(cuid())
+  employeeId      String       @map("employee_id")
+  payoutType      PayoutCycle  @map("payout_type")
+  periodStart     String       @map("period_start") // YYYY-MM-DD
+  periodEnd       String       @map("period_end")   // YYYY-MM-DD
+  totalMinutes    Int          @map("total_minutes")
+  totalHourlyPay  Int          @map("total_hourly_pay")
+  totalCommission Int          @map("total_commission")
+  adjustment      Int          @default(0) // Thưởng (+) hoặc phạt/ứng (-)
+  finalAmount     Int          @map("final_amount")
+  note            String?
+  status          PayoutStatus @default(PAID)
+  paidAt          DateTime?    @map("paid_at") @db.Timestamptz(3)
+  paidById        String       @map("paid_by_id")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee           Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  paidBy             User                @relation("PayoutPayer", fields: [paidById], references: [id])
+  attendanceSessions AttendanceSession[]
+  commissions        Commission[]
+
+  @@index([employeeId, periodStart, periodEnd])
+  @@index([paidById])
+  @@map("payouts")
+}
