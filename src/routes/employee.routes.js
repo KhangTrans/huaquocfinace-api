@@ -35,6 +35,7 @@ router.get('/', async (req, res, next) => {
       return {
         id: emp.id,
         fullName: emp.fullName,
+        email: emp.email,
         phone: emp.phone,
         hourlyRate: emp.hourlyRate,
         defaultPayoutCycle: emp.defaultPayoutCycle,
@@ -66,6 +67,7 @@ router.post('/', async (req, res, next) => {
       username,
       password,
       fullName,
+      email,
       phone,
       hourlyRate = 50000,
       defaultPayoutCycle = 'MONTHLY',
@@ -93,6 +95,7 @@ router.post('/', async (req, res, next) => {
         employee: {
           create: {
             fullName: fullName.trim(),
+            email: email ? email.trim() : null,
             phone: phone ? phone.trim() : null,
             hourlyRate: Number(hourlyRate) || 50000,
             defaultPayoutCycle: defaultPayoutCycle === 'DAILY' ? 'DAILY' : 'MONTHLY',
@@ -119,7 +122,8 @@ router.post('/', async (req, res, next) => {
 router.patch('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { fullName, phone, hourlyRate, defaultPayoutCycle, isActive, newPassword } = req.body;
+    const { fullName, email, phone, hourlyRate, defaultPayoutCycle, isActive, newPassword } =
+      req.body;
 
     const existing = await prisma.employee.findUnique({ where: { id } });
     if (!existing) {
@@ -139,6 +143,7 @@ router.patch('/:id', async (req, res, next) => {
       where: { id },
       data: {
         ...(fullName ? { fullName: fullName.trim() } : {}),
+        ...(email !== undefined ? { email: email ? email.trim() : null } : {}),
         ...(phone !== undefined ? { phone: phone ? phone.trim() : null } : {}),
         ...(hourlyRate !== undefined ? { hourlyRate: Number(hourlyRate) } : {}),
         ...(defaultPayoutCycle ? { defaultPayoutCycle } : {}),

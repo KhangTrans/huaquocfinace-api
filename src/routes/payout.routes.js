@@ -2,6 +2,7 @@ const express = require('express');
 const prisma = require('../config/prisma');
 const { requireAuth, requireManager } = require('../middleware/auth');
 const { resolvePeriod } = require('../utils/time');
+const { sendPayoutEmail } = require('../utils/mailer');
 
 const router = express.Router();
 
@@ -88,7 +89,7 @@ router.post('/', requireManager, async (req, res, next) => {
     const { periodStart, periodEnd } = resolvePeriod(payoutType, date, month);
     const adj = Math.round(Number(adjustment) || 0);
 
-    const payout = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const sessions = await tx.attendanceSession.findMany({
         where: {
           employeeId,
@@ -133,7 +134,15 @@ router.post('/', requireManager, async (req, res, next) => {
           paidById: req.user.id,
         },
         include: {
-          employee: { select: { id: true, fullName: true } },
+          employee: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              bankCode: true,
+              bankAccountNumber: true,
+            },
+          },
         },
       });
 
@@ -151,10 +160,25 @@ router.post('/', requireManager, async (req, res, next) => {
         });
       }
 
-      return createdPayout;
+      return {
+        payout: createdPayout,
+        sessionsCount: sessions.length,
+        commissionsCount: commissions.length,
+      };
     });
 
-    res.status(201).json({ message: 'Thanh toán lương thành công', payout });
+    const emailResult = await sendPayoutEmail({
+      employee: result.payout.employee,
+      payout: result.payout,
+      sessionsCount: result.sessionsCount,
+      commissionsCount: result.commissionsCount,
+    });
+
+    res.status(201).json({
+      message: 'Thanh toán lương thành công',
+      payout: result.payout,
+      emailResult,
+    });
   } catch (err) {
     if (err.message === 'EMPTY_PAYOUT') {
       return res.status(400).json({

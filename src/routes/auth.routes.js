@@ -89,7 +89,7 @@ router.patch('/bank-info', requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Chỉ tài khoản nhân viên mới có thông tin nhận lương' });
     }
 
-    const { bankCode, bankAccountNumber, bankAccountName } = req.body || {};
+    const { bankCode, bankAccountNumber, bankAccountName, email } = req.body || {};
     if (!bankCode || !bankAccountNumber || !bankAccountName) {
       return res.status(400).json({
         message: 'Vui lòng nhập đầy đủ ngân hàng, số tài khoản và tên chủ tài khoản',
@@ -101,12 +101,18 @@ router.patch('/bank-info', requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Số tài khoản không hợp lệ' });
     }
 
+    const cleanEmail = email ? String(email).trim() : null;
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ message: 'Địa chỉ email không hợp lệ' });
+    }
+
     const updated = await prisma.employee.update({
       where: { id: req.user.employee.id },
       data: {
         bankCode: String(bankCode).trim().toUpperCase(),
         bankAccountNumber: cleanAccNo,
         bankAccountName: String(bankAccountName).trim().toUpperCase(),
+        ...(email !== undefined ? { email: cleanEmail } : {}),
       },
     });
 
