@@ -10,6 +10,7 @@ const employeeRoutes = require('./routes/employee.routes');
 const attendanceRoutes = require('./routes/attendance.routes');
 const commissionRoutes = require('./routes/commission.routes');
 const payoutRoutes = require('./routes/payout.routes');
+const statsRoutes = require('./routes/stats.routes');
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use('/api/employees', employeeRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/commissions', commissionRoutes);
 app.use('/api/payouts', payoutRoutes);
+app.use('/api/stats', statsRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);

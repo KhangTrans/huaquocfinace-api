@@ -49,7 +49,7 @@ router.post('/check-in', async (req, res, next) => {
 
     let checkInPhoto;
     try {
-      checkInPhoto = saveSelfieDataUrl(photo, employee.id, 'in');
+      checkInPhoto = await saveSelfieDataUrl(photo, employee.id, 'in');
     } catch (e) {
       return res.status(400).json({ message: e.message });
     }
@@ -96,7 +96,7 @@ router.post('/check-out', async (req, res, next) => {
 
     let checkOutPhoto;
     try {
-      checkOutPhoto = saveSelfieDataUrl(photo, employee.id, 'out');
+      checkOutPhoto = await saveSelfieDataUrl(photo, employee.id, 'out');
     } catch (e) {
       return res.status(400).json({ message: e.message });
     }
