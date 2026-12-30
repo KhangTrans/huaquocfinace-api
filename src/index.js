@@ -12,6 +12,7 @@ const commissionRoutes = require('./routes/commission.routes');
 const payoutRoutes = require('./routes/payout.routes');
 const statsRoutes = require('./routes/stats.routes');
 const caseNoteRoutes = require('./routes/caseNote.routes');
+const notificationRoutes = require('./routes/notification.routes');
 
 const app = express();
 
@@ -48,6 +49,7 @@ app.use('/api/commissions', commissionRoutes);
 app.use('/api/payouts', payoutRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/case-notes', caseNoteRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);

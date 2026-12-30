@@ -3,6 +3,7 @@ const prisma = require('../config/prisma');
 const { requireAuth, requireManager } = require('../middleware/auth');
 const { toVNDateString, calculateSessionPay } = require('../utils/time');
 const { saveSelfieDataUrl } = require('../utils/photo');
+const { publishAttendanceEvent } = require('../config/redis');
 
 const router = express.Router();
 
@@ -55,10 +56,11 @@ router.post('/check-in', async (req, res, next) => {
     }
 
     const now = new Date();
+    const workDate = toVNDateString(now);
     const session = await prisma.attendanceSession.create({
       data: {
         employeeId: employee.id,
-        workDate: toVNDateString(now),
+        workDate,
         checkInAt: now,
         hourlyRateSnapshot: employee.hourlyRate,
         status: 'OPEN',
@@ -66,6 +68,18 @@ router.post('/check-in', async (req, res, next) => {
         note: note || null,
       },
     });
+
+    // Phát thông báo Realtime tới Admin qua Redis Pub/Sub
+    publishAttendanceEvent({
+      type: 'CHECK_IN',
+      sessionId: session.id,
+      employeeId: employee.id,
+      employeeName: employee.fullName,
+      workDate,
+      timestamp: now.toISOString(),
+      photo: checkInPhoto,
+      message: `${employee.fullName} vừa Check-in vào ca làm`,
+    }).catch(() => {});
 
     res.status(201).json({ message: 'Check-in thành công', session });
   } catch (err) {
@@ -119,6 +133,20 @@ router.post('/check-out', async (req, res, next) => {
         note: note !== undefined ? note : openSession.note,
       },
     });
+
+    // Phát thông báo Realtime tới Admin qua Redis Pub/Sub
+    publishAttendanceEvent({
+      type: 'CHECK_OUT',
+      sessionId: updated.id,
+      employeeId: employee.id,
+      employeeName: employee.fullName,
+      workDate: updated.workDate,
+      timestamp: now.toISOString(),
+      durationMinutes,
+      earnedAmount,
+      photo: checkOutPhoto,
+      message: `${employee.fullName} vừa Check-out (${durationMinutes} phút)`,
+    }).catch(() => {});
 
     res.json({ message: 'Check-out thành công', session: updated });
   } catch (err) {
