@@ -3,7 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { v2: cloudinary } = require('cloudinary');
 
-const UPLOAD_DIR = path.join(__dirname, '../../uploads/attendance');
+const UPLOADS_ROOT = path.join(__dirname, '../../uploads');
 
 function isCloudinaryConfigured() {
   return Boolean(
@@ -22,42 +22,37 @@ function configureCloudinary() {
   });
 }
 
-function ensureUploadDir() {
-  if (!fs.existsSync(UPLOAD_DIR)) {
-    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+function ensureDir(dirPath) {
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, { recursive: true });
   }
 }
 
-/**
- * Lưu ảnh selfie từ data URL (base64):
- * - Nếu đã cấu hình Cloudinary -> upload lên Cloudinary và trả về secure_url (https://res.cloudinary.com/...)
- * - Nếu chưa cấu hình -> lưu fallback vào server/uploads/attendance và trả về /uploads/attendance/<filename>
- */
-async function saveSelfieDataUrl(dataUrl, employeeId, kind) {
+async function saveImageDataUrl(dataUrl, { employeeId, prefix, subFolder, maxMB = 3, emptyError }) {
   if (typeof dataUrl !== 'string') {
-    throw new Error('Vui lòng chụp ảnh selfie để xác nhận');
+    throw new Error(emptyError || 'Vui lòng chụp ảnh để xác nhận');
   }
 
   const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!match) {
-    throw new Error('Định dạng ảnh selfie không hợp lệ');
+    throw new Error('Định dạng ảnh không hợp lệ (chỉ hỗ trợ JPG, PNG, WEBP)');
   }
 
   const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
   const buffer = Buffer.from(match[2], 'base64');
 
-  // Giới hạn tối đa 3MB cho 1 ảnh selfie
-  if (buffer.length === 0 || buffer.length > 3 * 1024 * 1024) {
-    throw new Error('Ảnh selfie không hợp lệ hoặc quá dung lượng (tối đa 3MB)');
+  if (buffer.length === 0 || buffer.length > maxMB * 1024 * 1024) {
+    throw new Error(`Ảnh không hợp lệ hoặc quá dung lượng (tối đa ${maxMB}MB)`);
   }
 
   const safeEmp = String(employeeId).replace(/[^a-zA-Z0-9_-]/g, '');
   const random = crypto.randomBytes(6).toString('hex');
-  const baseName = `${safeEmp}_${kind}_${Date.now()}_${random}`;
+  const baseName = `${safeEmp}_${prefix}_${Date.now()}_${random}`;
 
   if (isCloudinaryConfigured()) {
     configureCloudinary();
-    const folder = process.env.CLOUDINARY_FOLDER || 'huaquocfinace/attendance';
+    const baseFolder = (process.env.CLOUDINARY_FOLDER || 'huaquocfinace/attendance').split('/')[0];
+    const folder = `${baseFolder}/${subFolder}`;
     const result = await cloudinary.uploader.upload(dataUrl, {
       folder,
       public_id: baseName,
@@ -68,12 +63,42 @@ async function saveSelfieDataUrl(dataUrl, employeeId, kind) {
     return result.secure_url;
   }
 
-  ensureUploadDir();
+  const localDir = path.join(UPLOADS_ROOT, subFolder);
+  ensureDir(localDir);
   const filename = `${baseName}.${ext}`;
-  const fullPath = path.join(UPLOAD_DIR, filename);
-
-  fs.writeFileSync(fullPath, buffer);
-  return `/uploads/attendance/${filename}`;
+  fs.writeFileSync(path.join(localDir, filename), buffer);
+  return `/uploads/${subFolder}/${filename}`;
 }
 
-module.exports = { saveSelfieDataUrl, isCloudinaryConfigured };
+/**
+ * Lưu ảnh selfie chấm công (tối đa 3MB)
+ */
+async function saveSelfieDataUrl(dataUrl, employeeId, kind) {
+  return saveImageDataUrl(dataUrl, {
+    employeeId,
+    prefix: kind,
+    subFolder: 'attendance',
+    maxMB: 3,
+    emptyError: 'Vui lòng chụp ảnh selfie để xác nhận',
+  });
+}
+
+/**
+ * Lưu ảnh minh chứng hồ sơ hoặc ảnh bill thu tiền (tối đa 5MB)
+ * - category: 'proofs' | 'bills'
+ */
+async function saveCasePhotoDataUrl(dataUrl, employeeId, category = 'proofs') {
+  const safeCat = category === 'bills' ? 'bills' : 'proofs';
+  return saveImageDataUrl(dataUrl, {
+    employeeId,
+    prefix: safeCat === 'bills' ? 'bill' : 'proof',
+    subFolder: `case-notes/${safeCat}`,
+    maxMB: 5,
+    emptyError:
+      safeCat === 'bills'
+        ? 'Vui lòng chụp ảnh bill thu tiền'
+        : 'Vui lòng chụp ảnh minh chứng hồ sơ',
+  });
+}
+
+module.exports = { saveSelfieDataUrl, saveCasePhotoDataUrl, isCloudinaryConfigured };

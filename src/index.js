@@ -11,6 +11,7 @@ const attendanceRoutes = require('./routes/attendance.routes');
 const commissionRoutes = require('./routes/commission.routes');
 const payoutRoutes = require('./routes/payout.routes');
 const statsRoutes = require('./routes/stats.routes');
+const caseNoteRoutes = require('./routes/caseNote.routes');
 
 const app = express();
 
@@ -33,7 +34,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '20mb' }));
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 app.get('/api/health', (req, res) => {
@@ -46,6 +47,7 @@ app.use('/api/attendance', attendanceRoutes);
 app.use('/api/commissions', commissionRoutes);
 app.use('/api/payouts', payoutRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/case-notes', caseNoteRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);

@@ -34,6 +34,11 @@ enum PayoutStatus {
   PAID
 }
 
+enum CaseNoteStatus {
+  PENDING
+  APPROVED
+}
+
 model User {
   id           String    @id @default(cuid())
   username     String    @unique
@@ -68,6 +73,7 @@ model Employee {
   attendanceSessions AttendanceSession[]
   commissions        Commission[]
   payouts            Payout[]
+  caseNotes          CaseNote[]
 
   @@index([fullName])
   @@map("employees")
@@ -90,8 +96,9 @@ model AttendanceSession {
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  payout   Payout?  @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+  employee  Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  payout    Payout?    @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+  caseNotes CaseNote[]
 
   @@index([employeeId, workDate])
   @@index([employeeId, status])
@@ -147,4 +154,29 @@ model Payout {
   @@index([employeeId, periodStart, periodEnd])
   @@index([paidById])
   @@map("payouts")
+}
+
+model CaseNote {
+  id                  String         @id @default(cuid())
+  employeeId          String         @map("employee_id")
+  attendanceSessionId String?        @map("attendance_session_id")
+  workDate            String         @map("work_date") // YYYY-MM-DD (Asia/Ho_Chi_Minh)
+  customerName        String         @map("customer_name")
+  customerPhone       String?        @map("customer_phone")
+  content             String
+  status              CaseNoteStatus @default(PENDING)
+  isCollected         Boolean        @default(false) @map("is_collected")
+  collectedAmount     Int?           @map("collected_amount")
+  proofPhotos         String[]       @default([]) @map("proof_photos")
+  billPhoto           String?        @map("bill_photo")
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  employee          Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  attendanceSession AttendanceSession? @relation(fields: [attendanceSessionId], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, workDate])
+  @@index([workDate, status])
+  @@index([status])
+  @@map("case_notes")
 }
