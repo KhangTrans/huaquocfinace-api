@@ -28,7 +28,10 @@ function ensureDir(dirPath) {
   }
 }
 
-async function saveImageDataUrl(dataUrl, { employeeId, prefix, subFolder, maxMB = 3, emptyError }) {
+async function saveImageDataUrl(
+  dataUrl,
+  { employeeId, prefix, subFolder, maxMB = 3, emptyError, transformation }
+) {
   if (typeof dataUrl !== 'string') {
     throw new Error(emptyError || 'Vui lòng chụp ảnh để xác nhận');
   }
@@ -58,7 +61,7 @@ async function saveImageDataUrl(dataUrl, { employeeId, prefix, subFolder, maxMB 
       public_id: baseName,
       resource_type: 'image',
       overwrite: false,
-      transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+      transformation: transformation || [{ quality: 'auto', fetch_format: 'auto' }],
     });
     return result.secure_url;
   }
@@ -101,4 +104,25 @@ async function saveCasePhotoDataUrl(dataUrl, employeeId, category = 'proofs') {
   });
 }
 
-module.exports = { saveSelfieDataUrl, saveCasePhotoDataUrl, isCloudinaryConfigured };
+/**
+ * Lưu ảnh đại diện (avatar) nhân viên lên Cloudinary (crop vuông 400x400 nhận diện khuôn mặt)
+ */
+async function saveAvatarDataUrl(dataUrl, employeeId) {
+  return saveImageDataUrl(dataUrl, {
+    employeeId,
+    prefix: 'avatar',
+    subFolder: 'avatars',
+    maxMB: 3,
+    emptyError: 'Vui lòng chọn ảnh đại diện',
+    transformation: [
+      { width: 400, height: 400, crop: 'fill', gravity: 'face', quality: 'auto', fetch_format: 'auto' },
+    ],
+  });
+}
+
+module.exports = {
+  saveSelfieDataUrl,
+  saveCasePhotoDataUrl,
+  saveAvatarDataUrl,
+  isCloudinaryConfigured,
+};
