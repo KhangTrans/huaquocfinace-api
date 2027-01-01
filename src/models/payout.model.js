@@ -10,26 +10,49 @@ const payoutModel = {
 
   /**
    * Transaction chốt & thanh toán lương chống trả trùng
+   * - ATTENDANCE_ONLY: chỉ gom & đánh dấu phiên chấm công (lương tuần)
+   * - BONUS_ONLY: chỉ gom & đánh dấu khoản bonus/hoa hồng (bonus ngày)
+   * - ALL: gom cả hai
    */
-  createPayoutTransaction({ employeeId, payoutType, periodStart, periodEnd, adjustment, note, paidById }) {
-    return prisma.$transaction(async (tx) => {
-      const sessions = await tx.attendanceSession.findMany({
-        where: {
-          employeeId,
-          workDate: { gte: periodStart, lte: periodEnd },
-          status: { in: ['COMPLETED', 'ADJUSTED'] },
-          payoutId: null,
-        },
-      });
+  createPayoutTransaction({
+    employeeId,
+    payoutType,
+    payoutScope = 'ALL',
+    periodStart,
+    periodEnd,
+    adjustment,
+    note,
+    paidById,
+  }) {
+    const validType = ['DAILY', 'WEEKLY', 'MONTHLY'].includes(payoutType) ? payoutType : 'WEEKLY';
+    const validScope = ['ALL', 'ATTENDANCE_ONLY', 'BONUS_ONLY'].includes(payoutScope)
+      ? payoutScope
+      : 'ALL';
+    const includeAttendance = validScope !== 'BONUS_ONLY';
+    const includeBonus = validScope !== 'ATTENDANCE_ONLY';
 
-      const commissions = await tx.commission.findMany({
-        where: {
-          employeeId,
-          earnedDate: { gte: periodStart, lte: periodEnd },
-          status: 'APPROVED',
-          payoutId: null,
-        },
-      });
+    return prisma.$transaction(async (tx) => {
+      const sessions = includeAttendance
+        ? await tx.attendanceSession.findMany({
+            where: {
+              employeeId,
+              workDate: { gte: periodStart, lte: periodEnd },
+              status: { in: ['COMPLETED', 'ADJUSTED'] },
+              payoutId: null,
+            },
+          })
+        : [];
+
+      const commissions = includeBonus
+        ? await tx.commission.findMany({
+            where: {
+              employeeId,
+              earnedDate: { gte: periodStart, lte: periodEnd },
+              status: 'APPROVED',
+              payoutId: null,
+            },
+          })
+        : [];
 
       if (sessions.length === 0 && commissions.length === 0 && adjustment === 0) {
         return null;
@@ -43,7 +66,8 @@ const payoutModel = {
       const createdPayout = await tx.payout.create({
         data: {
           employeeId,
-          payoutType: payoutType === 'DAILY' ? 'DAILY' : 'MONTHLY',
+          payoutType: validType,
+          payoutScope: validScope,
           periodStart,
           periodEnd,
           totalMinutes,

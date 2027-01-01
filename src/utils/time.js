@@ -31,14 +31,50 @@ function calculateSessionPay(checkInAt, checkOutAt, hourlyRate) {
 }
 
 /**
+ * Format UTC Date thành chuỗi YYYY-MM-DD
+ */
+function formatUTCDateString(dt) {
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Lấy khoảng tuần Thứ 2 -> Chủ nhật chứa ngày YYYY-MM-DD
+ */
+function getWeekRange(ymd) {
+  const target = ymd || toVNDateString(new Date());
+  const [y, m, d] = target.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dayOfWeek = dt.getUTCDay(); // 0 = CN, 1 = T2, ..., 6 = T7
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+
+  const monday = new Date(dt);
+  monday.setUTCDate(dt.getUTCDate() + diffToMonday);
+  const sunday = new Date(monday);
+  sunday.setUTCDate(monday.getUTCDate() + 6);
+
+  return {
+    periodStart: formatUTCDateString(monday),
+    periodEnd: formatUTCDateString(sunday),
+  };
+}
+
+/**
  * Lấy periodStart và periodEnd từ payoutType + date/month
  * - DAILY: date = "YYYY-MM-DD"
+ * - WEEKLY: date = "YYYY-MM-DD" bất kỳ trong tuần -> Thứ 2 đến Chủ nhật
  * - MONTHLY: month = "YYYY-MM"
  */
 function resolvePeriod(payoutType, date, month) {
   if (payoutType === 'DAILY') {
     const target = date || toVNDateString(new Date());
     return { periodStart: target, periodEnd: target };
+  }
+
+  if (payoutType === 'WEEKLY') {
+    return getWeekRange(date);
   }
 
   const targetMonth = month || toVNDateString(new Date()).slice(0, 7);
@@ -56,5 +92,6 @@ module.exports = {
   VN_TZ,
   toVNDateString,
   calculateSessionPay,
+  getWeekRange,
   resolvePeriod,
 };

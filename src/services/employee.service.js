@@ -159,7 +159,7 @@ const employeeService = {
     email,
     phone,
     hourlyRate = 50000,
-    defaultPayoutCycle = 'MONTHLY',
+    defaultPayoutCycle = 'WEEKLY',
   }) {
     if (!username || !password || !fullName) {
       throw new AppError(400, 'Vui lòng nhập đầy đủ tên, tài khoản và mật khẩu');
@@ -192,7 +192,9 @@ const employeeService = {
         email: email ? email.trim() : null,
         phone: phone ? phone.trim() : null,
         hourlyRate: Number(hourlyRate) || 50000,
-        defaultPayoutCycle: defaultPayoutCycle === 'DAILY' ? 'DAILY' : 'MONTHLY',
+        defaultPayoutCycle: ['DAILY', 'WEEKLY', 'MONTHLY'].includes(defaultPayoutCycle)
+          ? defaultPayoutCycle
+          : 'WEEKLY',
       },
     });
 

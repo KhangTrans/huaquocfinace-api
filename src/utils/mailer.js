@@ -63,7 +63,14 @@ async function sendPayoutEmail({ employee, payout, sessionsCount, commissionsCou
     payout.periodStart === payout.periodEnd
       ? payout.periodStart
       : `${payout.periodStart} đến ${payout.periodEnd}`;
-  const typeLabel = payout.payoutType === 'DAILY' ? 'Thanh toán theo ngày' : 'Thanh toán theo tháng';
+  const typeLabel =
+    payout.payoutScope === 'BONUS_ONLY'
+      ? 'Thanh toán Bonus ngày'
+      : payout.payoutType === 'WEEKLY'
+      ? 'Thanh toán Lương tuần'
+      : payout.payoutType === 'DAILY'
+      ? 'Thanh toán theo ngày'
+      : 'Thanh toán theo tháng';
 
   const html = `
   <div style="margin:0;padding:24px;background:#090B10;font-family:Arial,Helvetica,sans-serif;color:#F5F2EB;">

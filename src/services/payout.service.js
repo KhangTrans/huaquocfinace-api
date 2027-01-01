@@ -6,13 +6,27 @@ const { resolvePeriod } = require('../utils/time');
 const { sendPayoutEmail } = require('../utils/mailer');
 const AppError = require('../utils/appError');
 
+function resolveScope(payoutType, payoutScope) {
+  if (['ALL', 'ATTENDANCE_ONLY', 'BONUS_ONLY'].includes(payoutScope)) {
+    return payoutScope;
+  }
+  if (payoutType === 'WEEKLY') return 'ATTENDANCE_ONLY';
+  if (payoutType === 'DAILY') return 'BONUS_ONLY';
+  return 'ALL';
+}
+
 const payoutService = {
-  async previewPayout({ employeeId, payoutType = 'DAILY', date, month }) {
+  async previewPayout({ employeeId, payoutType = 'WEEKLY', payoutScope, date, month }) {
     if (!employeeId) {
       throw new AppError(400, 'Thiếu employeeId');
     }
 
-    const { periodStart, periodEnd } = resolvePeriod(payoutType, date, month);
+    const validType = ['DAILY', 'WEEKLY', 'MONTHLY'].includes(payoutType) ? payoutType : 'WEEKLY';
+    const scope = resolveScope(validType, payoutScope);
+    const includeAttendance = scope !== 'BONUS_ONLY';
+    const includeBonus = scope !== 'ATTENDANCE_ONLY';
+
+    const { periodStart, periodEnd } = resolvePeriod(validType, date, month);
 
     const [employee, sessions, openSessionsCount, commissions] = await Promise.all([
       employeeModel.findById(employeeId, {
@@ -22,29 +36,35 @@ const payoutService = {
         bankAccountNumber: true,
         bankAccountName: true,
       }),
-      attendanceModel.findMany(
-        {
-          employeeId,
-          workDate: { gte: periodStart, lte: periodEnd },
-          status: { in: ['COMPLETED', 'ADJUSTED'] },
-          payoutId: null,
-        },
-        { orderBy: [{ workDate: 'asc' }, { checkInAt: 'asc' }] }
-      ),
-      attendanceModel.count({
-        employeeId,
-        workDate: { gte: periodStart, lte: periodEnd },
-        status: 'OPEN',
-      }),
-      commissionModel.findMany(
-        {
-          employeeId,
-          earnedDate: { gte: periodStart, lte: periodEnd },
-          status: 'APPROVED',
-          payoutId: null,
-        },
-        { orderBy: { earnedDate: 'asc' } }
-      ),
+      includeAttendance
+        ? attendanceModel.findMany(
+            {
+              employeeId,
+              workDate: { gte: periodStart, lte: periodEnd },
+              status: { in: ['COMPLETED', 'ADJUSTED'] },
+              payoutId: null,
+            },
+            { orderBy: [{ workDate: 'asc' }, { checkInAt: 'asc' }] }
+          )
+        : Promise.resolve([]),
+      includeAttendance
+        ? attendanceModel.count({
+            employeeId,
+            workDate: { gte: periodStart, lte: periodEnd },
+            status: 'OPEN',
+          })
+        : Promise.resolve(0),
+      includeBonus
+        ? commissionModel.findMany(
+            {
+              employeeId,
+              earnedDate: { gte: periodStart, lte: periodEnd },
+              status: 'APPROVED',
+              payoutId: null,
+            },
+            { orderBy: { earnedDate: 'asc' } }
+          )
+        : Promise.resolve([]),
     ]);
 
     const totalMinutes = sessions.reduce((sum, s) => sum + s.durationMinutes, 0);
@@ -53,7 +73,8 @@ const payoutService = {
 
     return {
       employee,
-      payoutType,
+      payoutType: validType,
+      payoutScope: scope,
       periodStart,
       periodEnd,
       openSessionsCount,
@@ -66,17 +87,23 @@ const payoutService = {
     };
   },
 
-  async createPayout(user, { employeeId, payoutType = 'DAILY', date, month, adjustment = 0, note }) {
+  async createPayout(
+    user,
+    { employeeId, payoutType = 'WEEKLY', payoutScope, date, month, adjustment = 0, note }
+  ) {
     if (!employeeId) {
       throw new AppError(400, 'Vui lòng chọn nhân viên');
     }
 
-    const { periodStart, periodEnd } = resolvePeriod(payoutType, date, month);
+    const validType = ['DAILY', 'WEEKLY', 'MONTHLY'].includes(payoutType) ? payoutType : 'WEEKLY';
+    const scope = resolveScope(validType, payoutScope);
+    const { periodStart, periodEnd } = resolvePeriod(validType, date, month);
     const adj = Math.round(Number(adjustment) || 0);
 
     const result = await payoutModel.createPayoutTransaction({
       employeeId,
-      payoutType,
+      payoutType: validType,
+      payoutScope: scope,
       periodStart,
       periodEnd,
       adjustment: adj,
@@ -85,10 +112,13 @@ const payoutService = {
     });
 
     if (!result) {
-      throw new AppError(
-        400,
-        'Không có phiên chấm công (đã check-out) hoặc hoa hồng chưa thanh toán trong kỳ này'
-      );
+      const emptyMsg =
+        scope === 'BONUS_ONLY'
+          ? 'Không có khoản bonus chưa thanh toán trong ngày này'
+          : scope === 'ATTENDANCE_ONLY'
+          ? 'Không có phiên chấm công (đã check-out) chưa thanh toán trong tuần này'
+          : 'Không có phiên chấm công (đã check-out) hoặc bonus chưa thanh toán trong kỳ này';
+      throw new AppError(400, emptyMsg);
     }
 
     const emailResult = await sendPayoutEmail({
@@ -99,7 +129,10 @@ const payoutService = {
     });
 
     return {
-      message: 'Thanh toán lương thành công',
+      message:
+        scope === 'BONUS_ONLY'
+          ? 'Thanh toán bonus ngày thành công'
+          : 'Thanh toán lương tuần thành công',
       payout: result.payout,
       emailResult,
     };
