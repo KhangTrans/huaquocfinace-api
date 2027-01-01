@@ -6,12 +6,10 @@ const { resolvePeriod } = require('../utils/time');
 const { sendPayoutEmail } = require('../utils/mailer');
 const AppError = require('../utils/appError');
 
-function resolveScope(payoutType, payoutScope) {
+function resolveScope(payoutScope) {
   if (['ALL', 'ATTENDANCE_ONLY', 'BONUS_ONLY'].includes(payoutScope)) {
     return payoutScope;
   }
-  if (payoutType === 'WEEKLY') return 'ATTENDANCE_ONLY';
-  if (payoutType === 'DAILY') return 'BONUS_ONLY';
   return 'ALL';
 }
 
@@ -22,7 +20,7 @@ const payoutService = {
     }
 
     const validType = ['DAILY', 'WEEKLY', 'MONTHLY'].includes(payoutType) ? payoutType : 'WEEKLY';
-    const scope = resolveScope(validType, payoutScope);
+    const scope = resolveScope(payoutScope);
     const includeAttendance = scope !== 'BONUS_ONLY';
     const includeBonus = scope !== 'ATTENDANCE_ONLY';
 
@@ -96,7 +94,7 @@ const payoutService = {
     }
 
     const validType = ['DAILY', 'WEEKLY', 'MONTHLY'].includes(payoutType) ? payoutType : 'WEEKLY';
-    const scope = resolveScope(validType, payoutScope);
+    const scope = resolveScope(payoutScope);
     const { periodStart, periodEnd } = resolvePeriod(validType, date, month);
     const adj = Math.round(Number(adjustment) || 0);
 
@@ -112,13 +110,10 @@ const payoutService = {
     });
 
     if (!result) {
-      const emptyMsg =
-        scope === 'BONUS_ONLY'
-          ? 'Không có khoản bonus chưa thanh toán trong ngày này'
-          : scope === 'ATTENDANCE_ONLY'
-          ? 'Không có phiên chấm công (đã check-out) chưa thanh toán trong tuần này'
-          : 'Không có phiên chấm công (đã check-out) hoặc bonus chưa thanh toán trong kỳ này';
-      throw new AppError(400, emptyMsg);
+      throw new AppError(
+        400,
+        'Không có phiên chấm công (đã check-out) hoặc hoa hồng chưa thanh toán trong kỳ này'
+      );
     }
 
     const emailResult = await sendPayoutEmail({
@@ -129,10 +124,7 @@ const payoutService = {
     });
 
     return {
-      message:
-        scope === 'BONUS_ONLY'
-          ? 'Thanh toán bonus ngày thành công'
-          : 'Thanh toán lương tuần thành công',
+      message: 'Thanh toán lương thành công',
       payout: result.payout,
       emailResult,
     };
