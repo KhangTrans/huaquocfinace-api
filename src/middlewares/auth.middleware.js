@@ -60,9 +60,20 @@ function requireEmployee(req, res, next) {
   next();
 }
 
+/**
+ * Phân quyền: Chặn nhân viên Live (LIVE_STAFF) truy cập các phân hệ hồ sơ / hoa hồng / thống kê
+ */
+function disallowLiveStaff(req, res, next) {
+  if (req.user?.role === 'LIVE_STAFF') {
+    return res.status(403).json({ message: 'Tài khoản nhân viên Live không có quyền truy cập mục này' });
+  }
+  next();
+}
+
 module.exports = {
   requireAuth,
   requireAuthQueryOrHeader,
   requireManager,
   requireEmployee,
+  disallowLiveStaff,
 };

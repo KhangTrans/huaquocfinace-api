@@ -54,7 +54,7 @@ const caseNoteService = {
     const summary = {
       total: allInScope.length,
       pendingCount: allInScope.filter((n) => n.status === 'PENDING').length,
-      approvedCount: allInScope.filter((n) => n.status === 'APPROVED').length,
+      approvedCount: allInScope.filter((n) => n.status === 'APPROVED' && !n.isCollected).length,
       collectedCount: allInScope.filter((n) => n.status === 'APPROVED' && n.isCollected).length,
       totalCollectedAmount: allInScope.reduce(
         (sum, n) => sum + (n.status === 'APPROVED' && n.isCollected ? n.collectedAmount || 0 : 0),
@@ -109,11 +109,24 @@ const caseNoteService = {
       throw new AppError(400, 'Tối đa 5 ảnh minh chứng cho mỗi hồ sơ');
     }
 
-    if (normalizedStatus === 'APPROVED' && normalizedCollected && !billPhoto) {
-      throw new AppError(
-        400,
-        'Hồ sơ đã duyệt và đã thu tiền khách bắt buộc phải chụp ảnh bill thu tiền'
-      );
+    const parsedAmount =
+      normalizedCollected &&
+      collectedAmount !== undefined &&
+      collectedAmount !== '' &&
+      collectedAmount !== null
+        ? Math.max(0, Math.round(Number(collectedAmount) || 0))
+        : null;
+
+    if (normalizedStatus === 'APPROVED' && normalizedCollected) {
+      if (!parsedAmount || parsedAmount <= 0) {
+        throw new AppError(400, 'Hồ sơ đã thu tiền bắt buộc phải nhập số tiền thu lớn hơn 0');
+      }
+      if (!billPhoto) {
+        throw new AppError(
+          400,
+          'Hồ sơ đã thu tiền bắt buộc phải có ảnh bill chuyển khoản'
+        );
+      }
     }
 
     let uploadedProofs;
@@ -128,14 +141,6 @@ const caseNoteService = {
     } catch (uploadErr) {
       throw new AppError(400, uploadErr.message);
     }
-
-    const parsedAmount =
-      normalizedCollected &&
-      collectedAmount !== undefined &&
-      collectedAmount !== '' &&
-      collectedAmount !== null
-        ? Math.max(0, Math.round(Number(collectedAmount) || 0))
-        : null;
 
     const created = await caseNoteModel.create(
       {
@@ -236,19 +241,24 @@ const caseNoteService = {
       }
     }
 
-    if (nextStatus === 'APPROVED' && nextCollected && !nextBill) {
-      throw new AppError(
-        400,
-        'Hồ sơ đã duyệt và đã thu tiền khách bắt buộc phải có ảnh bill thu tiền'
-      );
-    }
-
     let nextAmount = nextCollected ? existing.collectedAmount : null;
     if (nextCollected && collectedAmount !== undefined) {
       nextAmount =
         collectedAmount === '' || collectedAmount === null
           ? null
           : Math.max(0, Math.round(Number(collectedAmount) || 0));
+    }
+
+    if (nextStatus === 'APPROVED' && nextCollected) {
+      if (!nextAmount || nextAmount <= 0) {
+        throw new AppError(400, 'Hồ sơ đã thu tiền bắt buộc phải nhập số tiền thu lớn hơn 0');
+      }
+      if (!nextBill) {
+        throw new AppError(
+          400,
+          'Hồ sơ đã thu tiền bắt buộc phải có ảnh bill chuyển khoản'
+        );
+      }
     }
 
     const updated = await caseNoteModel.updateById(

@@ -7,6 +7,7 @@ const payoutRouter = require('./payout.router');
 const statsRouter = require('./stats.router');
 const caseNoteRouter = require('./caseNote.router');
 const notificationRouter = require('./notification.router');
+const liveShiftRouter = require('./liveShift.router');
 
 const router = express.Router();
 
@@ -23,5 +24,6 @@ router.use('/payouts', payoutRouter);
 router.use('/stats', statsRouter);
 router.use('/case-notes', caseNoteRouter);
 router.use('/notifications', notificationRouter);
+router.use('/live-shifts', liveShiftRouter);
 
 module.exports = router;

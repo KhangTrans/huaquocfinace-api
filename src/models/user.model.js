@@ -30,12 +30,12 @@ const userModel = {
     });
   },
 
-  createEmployeeAccount({ username, passwordHash, employeeData }) {
+  createEmployeeAccount({ username, passwordHash, role = 'EMPLOYEE', employeeData }) {
     return prisma.user.create({
       data: {
         username,
         passwordHash,
-        role: 'EMPLOYEE',
+        role: role === 'LIVE_STAFF' ? 'LIVE_STAFF' : 'EMPLOYEE',
         isActive: true,
         employee: { create: employeeData },
       },

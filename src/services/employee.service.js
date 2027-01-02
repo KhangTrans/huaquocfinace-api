@@ -31,6 +31,7 @@ const employeeService = {
         bankAccountNumber: emp.bankAccountNumber,
         bankAccountName: emp.bankAccountName,
         username: emp.user.username,
+        role: emp.user.role,
         isActive: emp.user.isActive,
         createdAt: emp.createdAt,
         isCheckedIn: Boolean(openSession),
@@ -124,6 +125,7 @@ const employeeService = {
         bankAccountNumber: emp.bankAccountNumber,
         bankAccountName: emp.bankAccountName,
         username: emp.user.username,
+        role: emp.user.role,
         isActive: emp.user.isActive,
         createdAt: emp.createdAt,
         isCheckedIn: Boolean(openSession),
@@ -160,6 +162,7 @@ const employeeService = {
     phone,
     hourlyRate = 50000,
     defaultPayoutCycle = 'WEEKLY',
+    role = 'EMPLOYEE',
   }) {
     if (!username || !password || !fullName) {
       throw new AppError(400, 'Vui lòng nhập đầy đủ tên, tài khoản và mật khẩu');
@@ -186,6 +189,7 @@ const employeeService = {
     const created = await userModel.createEmployeeAccount({
       username: username.trim(),
       passwordHash,
+      role: role === 'LIVE_STAFF' ? 'LIVE_STAFF' : 'EMPLOYEE',
       employeeData: {
         fullName: fullName.trim(),
         avatar: avatarUrl,
@@ -203,6 +207,7 @@ const employeeService = {
       employee: {
         ...created.employee,
         username: created.username,
+        role: created.role,
         isActive: created.isActive,
       },
     };
@@ -210,7 +215,7 @@ const employeeService = {
 
   async updateEmployee(
     id,
-    { fullName, avatar, email, phone, hourlyRate, defaultPayoutCycle, isActive, newPassword }
+    { fullName, avatar, email, phone, hourlyRate, defaultPayoutCycle, role, isActive, newPassword }
   ) {
     const existing = await employeeModel.findById(id);
     if (!existing) {
@@ -234,6 +239,7 @@ const employeeService = {
 
     const userUpdate = {};
     if (typeof isActive === 'boolean') userUpdate.isActive = isActive;
+    if (role === 'EMPLOYEE' || role === 'LIVE_STAFF') userUpdate.role = role;
     if (newPassword) {
       if (newPassword.length < 6) {
         throw new AppError(400, 'Mật khẩu mới phải từ 6 ký tự trở lên');
@@ -260,6 +266,7 @@ const employeeService = {
       employee: {
         ...updated,
         username: updated.user.username,
+        role: updated.user.role,
         isActive: updated.user.isActive,
       },
     };

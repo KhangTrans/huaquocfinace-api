@@ -4,7 +4,7 @@ const employeeModel = {
   findAllWithUnpaidData() {
     return prisma.employee.findMany({
       include: {
-        user: { select: { id: true, username: true, isActive: true, createdAt: true } },
+        user: { select: { id: true, username: true, role: true, isActive: true, createdAt: true } },
         attendanceSessions: {
           where: { OR: [{ status: 'OPEN' }, { payoutId: null, status: { not: 'OPEN' } }] },
           select: {
@@ -35,7 +35,7 @@ const employeeModel = {
     return prisma.employee.findUnique({
       where: { id },
       include: {
-        user: { select: { id: true, username: true, isActive: true, createdAt: true } },
+        user: { select: { id: true, username: true, role: true, isActive: true, createdAt: true } },
       },
     });
   },
@@ -44,7 +44,7 @@ const employeeModel = {
     return prisma.employee.update({
       where: { id },
       data,
-      ...(includeUser ? { include: { user: { select: { username: true, isActive: true } } } } : {}),
+      ...(includeUser ? { include: { user: { select: { username: true, role: true, isActive: true } } } } : {}),
     });
   },
 };

@@ -133,7 +133,7 @@ const payoutService = {
   async listPayouts(user, { employeeId, payoutType }) {
     const where = {};
 
-    if (user.role === 'EMPLOYEE') {
+    if (user.role !== 'MANAGER') {
       where.employeeId = user.employee.id;
     } else if (employeeId) {
       where.employeeId = employeeId;

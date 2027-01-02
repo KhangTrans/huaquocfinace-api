@@ -110,7 +110,7 @@ const attendanceService = {
   async listSessions(user, { employeeId, from, to, unpaidOnly }) {
     const where = {};
 
-    if (user.role === 'EMPLOYEE') {
+    if (user.role !== 'MANAGER') {
       where.employeeId = user.employee.id;
     } else if (employeeId) {
       where.employeeId = employeeId;
